@@ -16,6 +16,7 @@
 - [x] Add CI for linting, schema validation, Python tests on Ubuntu/Windows, and the C++17 build.
 - [x] Verify final hosted CI run #9: all 10 lint, Python matrix, and C++ jobs passed.
 - [x] Verify documentation CI run #10: all 10 lint, Python matrix, and C++ jobs passed.
+- [x] Verify 1.2.0 CI run #11: all 10 jobs passed; 34 tests passed on all eight Python/OS combinations.
 - [x] Document setup, schema, commands, security boundaries, deployment assumptions, and troubleshooting.
 - [ ] Verify a fresh network clone/install/build/test using only the README.
 - [ ] Create the annotated backup tag and a release with a tag-capable Git operation.

@@ -11,10 +11,12 @@
 - Added strict timezone-qualified ISO 8601 date-time validation and aligned the input JSON Schema with optional null values.
 - Added stable SHA-256-derived correlation identifiers, an explicit matching-rule identifier, and an engine version in reports.
 - Added a separate JSON Schema for correlation reports and tests that validate both schemas and the synthetic input/report.
-- Expanded the suite from 32 to 34 tests; development dependencies now include Ruff and jsonschema with RFC 3339 date-time format support.
+- Expanded the suite from 32 to 34 tests; development dependencies include Ruff and jsonschema with RFC 3339 date-time format support, without adding runtime dependencies.
 - Hosted CI run #9 passed all 10 lint, Ubuntu/Windows Python matrix, and C++17 jobs.
 - Hosted CI run #10 for the preceding progress update also passed all 10 jobs.
-- The current change set is prepared for commit review; a new CI run will verify this 1.2.0 update.
+- Implementation commit `94a856901553f0a7e03eb284819b200d53565086` (1.2.0) is pushed to main.
+- Hosted CI run #11 (`51233615752`) completed successfully: all 10 jobs passed (Ruff, Python 3.10/3.11/3.12/3.13 on Ubuntu and Windows, and C++17 build/CTest).
+- The 34-test suite completed successfully on all eight Python/OS combinations; logs confirm 34 tests and `OK`, including input/report JSON Schema validation.
 
 ## Decisions and blockers
 
@@ -29,7 +31,6 @@
 
 ## Pending
 
-- Verify the hosted CI run for this 1.2.0 change set.
 - Perform a network-enabled fresh clone and repeat install/build/test using only the README.
 - Create the annotated backup tag and release if tag creation becomes available.
 - Review the two Dependabot major-version pull requests independently before merging.
