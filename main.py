@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -11,12 +12,13 @@ from datetime import datetime
 from itertools import combinations
 from pathlib import Path
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 MAX_INPUT_BYTES = 5 * 1024 * 1024
 MAX_ACCOUNTS = 2_000
 MAX_ENTITIES_PER_ACCOUNT = 50
 MAX_PAIRS = 100_000
 MAX_SHARED_REFERENCE_ENTRIES = 250_000
+CORRELATION_RULE_ID = "explicit-reference-v1"
 REFERENCE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 ISO8601_TIMESTAMP = re.compile(
     r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$"
@@ -62,6 +64,12 @@ def _reject_non_finite(value: str) -> None:
 def _canonical_variant(values: set[str]) -> str:
     """Choose a stable display spelling for a case-insensitive reference."""
     return min(values, key=lambda value: (value.casefold(), value))
+
+
+def _stable_correlation_id(identity: dict) -> str:
+    """Return a deterministic identifier for one correlation identity."""
+    encoded = json.dumps(identity, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return "COR-" + hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
 def structure(raw: object) -> list[dict]:
@@ -211,21 +219,37 @@ def correlate(accounts: list[dict]) -> dict:
 
     records = []
     for (event_key, left, right), refs in sorted(pairs.items()):
-        records.append({
-            "account_ids": [left, right],
-            "event_ref": _canonical_variant(event_variants[event_key]),
+        shared_references = [
+            {
+                "entity_type": entity_type,
+                "entity_ref": _canonical_variant(reference_variants[(event_key, entity_type, entity_key)]),
+            }
+            for _, entity_type, entity_key in sorted(refs)
+        ]
+        identity = {
+            "rule_id": CORRELATION_RULE_ID,
+            "event_ref": event_key,
+            "account_ids": sorted((left.casefold(), right.casefold())),
             "shared_references": [
                 {
-                    "entity_type": entity_type,
-                    "entity_ref": _canonical_variant(reference_variants[(event_key, entity_type, entity_key)]),
+                    "entity_type": reference["entity_type"].casefold(),
+                    "entity_ref": reference["entity_ref"].casefold(),
                 }
-                for _, entity_type, entity_key in sorted(refs)
+                for reference in shared_references
             ],
+        }
+        records.append({
+            "correlation_id": _stable_correlation_id(identity),
+            "account_ids": [left, right],
+            "event_ref": _canonical_variant(event_variants[event_key]),
+            "shared_references": shared_references,
             "basis": "exact explicit entity reference and entity type within the same event",
         })
 
     return {
         "schema_version": "1.0",
+        "engine_version": VERSION,
+        "matching_rule": CORRELATION_RULE_ID,
         "account_count": len(accounts),
         "correlation_count": len(records),
         "shared_reference_count": shared_reference_count,

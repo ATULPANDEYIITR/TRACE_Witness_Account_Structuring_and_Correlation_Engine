@@ -28,11 +28,21 @@ def account(account_id, event="EV-1", refs=None, **overrides):
 
 
 class TraceStructureTests(unittest.TestCase):
-    def test_json_schema_is_valid_json_and_versioned(self):
-        schema_path = Path(__file__).resolve().parents[1] / "schema" / "trace.schema.json"
-        schema = json.loads(schema_path.read_text(encoding="utf-8"))
-        self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
-        self.assertIn("account", schema["$defs"])
+    def test_input_and_report_schemas_validate_examples(self):
+        from jsonschema import Draft202012Validator, FormatChecker
+
+        root = Path(__file__).resolve().parents[1]
+        input_schema = json.loads((root / "schema" / "trace.schema.json").read_text(encoding="utf-8"))
+        report_schema = json.loads(
+            (root / "schema" / "trace-correlation-report.schema.json").read_text(encoding="utf-8")
+        )
+        Draft202012Validator.check_schema(input_schema)
+        Draft202012Validator.check_schema(report_schema)
+
+        sample = json.loads((root / "examples" / "witness_accounts.json").read_text(encoding="utf-8"))
+        Draft202012Validator(input_schema, format_checker=FormatChecker()).validate(sample)
+        report = correlate(structure(sample))
+        Draft202012Validator(report_schema, format_checker=FormatChecker()).validate(report)
 
     def test_structures_valid_record(self):
         record = account("A1", refs=[{"entity_ref": "R1", "entity_type": "vehicle"}])
@@ -166,6 +176,30 @@ class TraceCorrelationTests(unittest.TestCase):
         self.assertEqual(forward, reverse)
         self.assertEqual(forward["correlations"][0]["event_ref"], "EV-A")
         self.assertEqual(forward["correlations"][0]["shared_references"][0]["entity_ref"], "REF-Z")
+        self.assertRegex(forward["correlations"][0]["correlation_id"], r"^COR-[a-f0-9]{64}$")
+        self.assertEqual(forward["matching_rule"], "explicit-reference-v1")
+        self.assertEqual(forward["engine_version"], "1.2.0")
+
+    def test_correlation_id_changes_when_shared_reference_changes(self):
+        first = [{"entity_ref": "R1", "entity_type": "vehicle"}]
+        second = [{"entity_ref": "R2", "entity_type": "vehicle"}]
+        report_one = correlate(structure([account("A1", refs=first), account("A2", refs=first)]))
+        report_two = correlate(structure([account("A1", refs=second), account("A2", refs=second)]))
+        self.assertNotEqual(
+            report_one["correlations"][0]["correlation_id"],
+            report_two["correlations"][0]["correlation_id"],
+        )
+
+    def test_correlation_id_does_not_depend_on_statement_text(self):
+        refs = [{"entity_ref": "R1", "entity_type": "vehicle"}]
+        one = [account("A1", refs=refs), account("A2", refs=refs)]
+        two = [
+            account("A1", refs=refs, statement="Different wording."),
+            account("A2", refs=refs, statement="Different wording again."),
+        ]
+        one_id = correlate(structure(one))["correlations"][0]["correlation_id"]
+        two_id = correlate(structure(two))["correlations"][0]["correlation_id"]
+        self.assertEqual(one_id, two_id)
 
     def test_multiple_shared_refs_are_counted_and_sorted(self):
         refs1 = [

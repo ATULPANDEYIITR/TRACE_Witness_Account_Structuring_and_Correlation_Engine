@@ -1,6 +1,6 @@
 # TRACE: Witness Account Structuring and Correlation Engine
 
-TRACE 1.1.0 is a local-first command-line tool for structuring witness accounts and identifying transparent links between records. It reports a correlation only when two accounts share the same operator-supplied entity reference, entity type, and event reference.
+TRACE 1.2.0 is a local-first command-line tool for structuring witness accounts and identifying transparent links between records. It reports a correlation only when two accounts share the same operator-supplied entity reference, entity type, and event reference.
 
 TRACE does not extract entities from free text, decide whether statements are true, assess witness credibility, resolve real-world identities, rank people, or produce guilt, risk, or suspicion scores. A link is a review lead, not a finding. An authorized human reviewer must check results against source material.
 
@@ -112,7 +112,7 @@ Input is limited to 5 MiB, 2,000 accounts, and 20,000 characters per statement. 
 
 ## Correlation rules
 
-Two accounts are linked only when they have the same event_ref, the same entity_ref (case-insensitive), and the same entity_type (case-insensitive). Labels, statement wording, observation times, and approximate text similarity are not matching keys. Display casing for case-insensitive event and entity references is selected deterministically, independent of record order. Each output record gives the account IDs, event reference, shared references, and exact basis. Reports include limitations so that matching is not confused with proof.
+Two accounts are linked only when they have the same event_ref, the same entity_ref (case-insensitive), and the same entity_type (case-insensitive). Labels, statement wording, observation times, and approximate text similarity are not matching keys. Display casing for case-insensitive event and entity references is selected deterministically, independent of record order. Every correlation receives a SHA-256-derived COR- identifier based on its matching rule, event, account pair, and shared references. Statement wording, labels, and timestamps are not part of that identifier. The identifier is a stable reference, not proof of evidence integrity or authenticity. Each output record gives the account IDs, event reference, shared references, and exact basis. Reports include limitations so that matching is not confused with proof.
 
 ## Configuration
 
@@ -121,7 +121,7 @@ No environment variables, external service credentials, database, or network con
 ## Architecture
 
 - main.py: input validation, JSON I/O, CLI commands, and deterministic correlation logic.
-- tests/: 32 standard-library unit and CLI tests.
+- tests/: 34 unit and CLI tests, including formal input/report schema validation.
 - schema/trace.schema.json: machine-readable JSON Schema for input validation.
 - examples/: synthetic demonstration data only.
 - main.cpp and CMakeLists.txt: optional C++17 companion smoke target; the supported data-processing CLI is Python.

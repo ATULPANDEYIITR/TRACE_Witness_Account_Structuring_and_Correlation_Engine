@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0 - 2026-12-23
+
+- Add stable SHA-256-derived correlation IDs and identify the explicit-reference matching rule and engine version in reports.
+- Add a formal JSON Schema for correlation report output.
+- Validate both input and report schemas, including date-time formats, in the development test suite.
+- Extend CI's Python matrix to install development dependencies and run schema validation across Ubuntu and Windows.
+- Increase the test suite to 34 cases.
+
 ## 1.1.0 - 2026-12-23
 
 - Refuse to overwrite existing output files unless the --force option is supplied; always prevent input/output path collisions.

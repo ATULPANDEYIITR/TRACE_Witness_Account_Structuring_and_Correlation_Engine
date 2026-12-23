@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/ATULPANDEYIITR/TRACE_Witness_Account_Structuring_and_Correlation_Engine/main/schema/trace-correlation-report.schema.json",
+  "title": "TRACE correlation report",
+  "description": "Machine-readable output schema for TRACE explicit-reference correlation reports.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "engine_version",
+    "matching_rule",
+    "account_count",
+    "correlation_count",
+    "shared_reference_count",
+    "correlations",
+    "limitations"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "engine_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "matching_rule": {
+      "const": "explicit-reference-v1"
+    },
+    "account_count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000
+    },
+    "correlation_count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100000
+    },
+    "shared_reference_count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 250000
+    },
+    "correlations": {
+      "type": "array",
+      "maxItems": 100000,
+      "items": {
+        "$ref": "#/$defs/correlation"
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "$defs": {
+    "reference": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "correlation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "correlation_id",
+        "account_ids",
+        "event_ref",
+        "shared_references",
+        "basis"
+      ],
+      "properties": {
+        "correlation_id": {
+          "type": "string",
+          "pattern": "^COR-[a-f0-9]{64}$"
+        },
+        "account_ids": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/reference"
+          }
+        },
+        "event_ref": {
+          "$ref": "#/$defs/reference"
+        },
+        "shared_references": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "entity_type",
+              "entity_ref"
+            ],
+            "properties": {
+              "entity_type": {
+                "$ref": "#/$defs/reference"
+              },
+              "entity_ref": {
+                "$ref": "#/$defs/reference"
+              }
+            }
+          }
+        },
+        "basis": {
+          "const": "exact explicit entity reference and entity type within the same event"
+        }
+      }
+    }
+  }
+}
