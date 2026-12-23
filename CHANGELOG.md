@@ -6,8 +6,8 @@
 - Make case-insensitive event and entity reference display deterministic across input order.
 - Reject non-finite JSON values and convert excessively nested JSON into a safe validation error.
 - Add a bound on total pair-to-reference output entries to constrain report size.
-- Add a formal JSON Schema and expand the Python suite to 30 tests.
-- Add Ruff linting and Windows test coverage to CI.
+- Add a formal JSON Schema, align optional null fields, and expand the Python suite to 32 tests.
+- Require timezone-qualified ISO 8601 timestamps; add Ruff linting and Ubuntu/Windows test coverage to CI.
 
 ## 1.0.0 - 2026-12-23
 

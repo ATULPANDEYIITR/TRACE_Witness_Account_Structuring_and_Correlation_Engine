@@ -3,7 +3,7 @@
 ## Definition of done
 
 - [x] Define a documented, versioned witness-account JSON schema.
-- [x] Validate identifiers, required fields, timestamps, duplicates, input size, and unsupported fields.
+- [x] Validate identifiers, required fields, timezone-qualified ISO 8601 timestamps, duplicates, input size, and unsupported fields.
 - [x] Structure records into deterministic normalized JSON.
 - [x] Correlate accounts only through explicit shared entity references within the same event and entity type.
 - [x] Explain the exact basis and limitations of each reported correlation.
@@ -20,7 +20,7 @@
 ## Prioritized milestones
 
 1. **Core and safety:** strict schema validation, bounded file loading, protected output, deterministic normalized JSON, and explainable reference matching.
-2. **Quality:** 30 unit/CLI tests, static linting, cross-platform Python CI, and C++17 smoke checks.
+2. **Quality:** 32 unit/CLI tests, static linting, cross-platform Python CI, and C++17 smoke checks.
 3. **Operations and documentation:** local-first workflow, fictional data, security guidance, dependency update automation, and progress tracking.
 4. **External verification:** fresh-clone reproducibility and release tagging.
 

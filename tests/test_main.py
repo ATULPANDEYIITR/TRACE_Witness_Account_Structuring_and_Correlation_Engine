@@ -1,12 +1,12 @@
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from main import (
-    InputError,
     MAX_INPUT_BYTES,
+    InputError,
     correlate,
     emit,
     load,
@@ -62,8 +62,22 @@ class TraceStructureTests(unittest.TestCase):
             structure([account("A/1")])
 
     def test_rejects_timezone_naive_timestamp(self):
-        with self.assertRaisesRegex(InputError, "include a timezone"):
+        with self.assertRaisesRegex(InputError, "timezone"):
             structure([account("A1", observed_at="2026-12-01T10:00:00")])
+
+    def test_accepts_null_optional_fields(self):
+        record = account(
+            "A1",
+            observed_at=None,
+            refs=[{"entity_ref": "R1", "entity_type": "vehicle", "label": None}],
+        )
+        normalized = structure([record])[0]
+        self.assertNotIn("observed_at", normalized)
+        self.assertNotIn("label", normalized["entities"][0])
+
+    def test_rejects_non_rfc3339_timestamp_separator(self):
+        with self.assertRaisesRegex(InputError, "ISO 8601 date-time"):
+            structure([account("A1", observed_at="2026-12-01 10:00:00+00:00")])
 
     def test_rejects_invalid_timestamp(self):
         with self.assertRaisesRegex(InputError, "ISO 8601"):
@@ -172,9 +186,11 @@ class TraceCorrelationTests(unittest.TestCase):
 
     def test_shared_reference_output_limit(self):
         accounts = [account(f"A{i:02}", refs=[{"entity_ref": f"R{j}", "entity_type": "object"} for j in range(50)]) for i in range(5)]
-        with patch("main.MAX_SHARED_REFERENCE_ENTRIES", 10):
-            with self.assertRaisesRegex(InputError, "shared-reference safety limit"):
-                correlate(structure(accounts))
+        with (
+            patch("main.MAX_SHARED_REFERENCE_ENTRIES", 10),
+            self.assertRaisesRegex(InputError, "shared-reference safety limit"),
+        ):
+            correlate(structure(accounts))
 
 
 class TraceOutputTests(unittest.TestCase):

@@ -53,7 +53,10 @@
           "$ref": "#/$defs/reference"
         },
         "label": {
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "minLength": 1,
           "maxLength": 250,
           "pattern": "\\S"
@@ -86,7 +89,10 @@
           "pattern": "\\S"
         },
         "observed_at": {
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "maxLength": 64,
           "format": "date-time"
         },

@@ -121,7 +121,7 @@ No environment variables, external service credentials, database, or network con
 ## Architecture
 
 - main.py: input validation, JSON I/O, CLI commands, and deterministic correlation logic.
-- tests/: 30 standard-library unit and CLI tests.
+- tests/: 32 standard-library unit and CLI tests.
 - schema/trace.schema.json: machine-readable JSON Schema for input validation.
 - examples/: synthetic demonstration data only.
 - main.cpp and CMakeLists.txt: optional C++17 companion smoke target; the supported data-processing CLI is Python.

@@ -2,14 +2,14 @@
 from __future__ import annotations
 
 import argparse
-from datetime import datetime
 import json
 import os
-from pathlib import Path
 import re
 import sys
 import tempfile
+from datetime import datetime
 from itertools import combinations
+from pathlib import Path
 
 VERSION = "1.1.0"
 MAX_INPUT_BYTES = 5 * 1024 * 1024
@@ -18,6 +18,9 @@ MAX_ENTITIES_PER_ACCOUNT = 50
 MAX_PAIRS = 100_000
 MAX_SHARED_REFERENCE_ENTRIES = 250_000
 REFERENCE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+ISO8601_TIMESTAMP = re.compile(
+    r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$"
+)
 ACCOUNT_FIELDS = {"account_id", "witness_ref", "event_ref", "statement", "observed_at", "entities"}
 ENTITY_FIELDS = {"entity_ref", "entity_type", "label"}
 
@@ -89,6 +92,11 @@ def structure(raw: object) -> list[dict]:
         statement = _text(item.get("statement"), f"{where}.statement", 20_000)
         observed_at = _text(item.get("observed_at"), f"{where}.observed_at", 64, optional=True)
         if observed_at:
+            if not ISO8601_TIMESTAMP.fullmatch(observed_at):
+                raise InputError(
+                    f"{where}.observed_at must be an ISO 8601 date-time with a timezone "
+                    "(for example 2026-12-01T18:10:00+05:30)"
+                )
             try:
                 parsed = datetime.fromisoformat(
                     observed_at[:-1] + "+00:00" if observed_at.endswith("Z") else observed_at
