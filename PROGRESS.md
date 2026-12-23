@@ -29,7 +29,7 @@
 
 ## Pending
 
-- Push stable documentation and CI commits and verify their resulting GitHub state.
-- Observe the hosted CI run after push.
+- Pushed documentation and CI commit 69b76c310af6a1049df4ce31584dbd1534f57f3b to main; corrected the PowerShell activation command in a follow-up docs commit.
+- GitHub returned no workflow run for the documentation/CI commit during this session; hosted CI remains unverified.
 - Perform an actual network-enabled fresh clone and README-only install/build/test.
 - Create the requested annotated tag and release when tag creation is available.
