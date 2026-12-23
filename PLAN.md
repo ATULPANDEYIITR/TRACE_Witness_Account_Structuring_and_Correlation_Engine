@@ -14,7 +14,7 @@
 - [x] Add CI for supported Python versions and the C++17 build.
 - [x] Document setup, schema, commands, security boundaries, deployment assumptions, and troubleshooting.
 - [ ] Verify a fresh network clone/install/build/test using only the README.
-- [ ] Verify the hosted CI run after push.
+- [x] Verify hosted CI after push: run #3 passed all five jobs (Python 3.10, 3.11, 3.12, 3.13, and C++17).
 - [ ] Create the annotated backup tag and a release with a tag-capable Git operation.
 
 ## Prioritized milestones
