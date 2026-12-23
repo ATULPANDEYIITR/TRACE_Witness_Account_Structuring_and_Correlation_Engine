@@ -25,27 +25,27 @@ TRACE does not extract entities from free text, decide whether statements are tr
 
 From the repository root:
 
-\`\`\`bash
+```bash
 python -m venv .venv
-\`\`\`
+```
 
 Activate it on Linux/macOS:
 
-\`\`\`bash
+```bash
 source .venv/bin/activate
-\`\`\`
+```
 
 Activate it in Windows PowerShell:
 
-\`\`\`powershell
-.\\.venv\\Scripts\\Activate.ps1
-\`\`\`
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
 
 Install the command:
 
-\`\`\`bash
+```bash
 python -m pip install --editable .
-\`\`\`
+```
 
 No install is needed to run from the repository root with python main.py or python -m main.
 
@@ -53,42 +53,42 @@ No install is needed to run from the repository root with python main.py or pyth
 
 Validate the included fictional example:
 
-\`\`\`bash
+```bash
 trace validate examples/witness_accounts.json
-\`\`\`
+```
 
 Write normalized accounts:
 
-\`\`\`bash
+```bash
 trace structure examples/witness_accounts.json --output output/structured-accounts.json
-\`\`\`
+```
 
 Write a correlation report:
 
-\`\`\`bash
+```bash
 trace correlate examples/witness_accounts.json --output output/correlations.json
-\`\`\`
+```
 
 Use --output - or omit --output to print JSON to standard output. The destination directory must already exist. Existing output files are never replaced unless --force is supplied. TRACE also refuses to use the input path as the output path, even with --force.
 
 To intentionally replace an existing report, add --force:
 
-\`\`\`bash
+```bash
 trace correlate examples/witness_accounts.json --output output/correlations.json --force
-\`\`\`
+```
 
 Show commands and version:
 
-\`\`\`bash
+```bash
 trace --help
 trace --version
-\`\`\`
+```
 
 ## Input schema (version 1.0)
 
 The input can be an array of accounts or an object containing schema_version and accounts:
 
-\`\`\`json
+```json
 {
   "schema_version": "1.0",
   "accounts": [
@@ -104,7 +104,7 @@ The input can be an array of accounts or an object containing schema_version and
     }
   ]
 }
-\`\`\`
+```
 
 account_id, witness_ref, event_ref, and statement are required. References must begin with a letter or digit and may contain letters, digits, periods, underscores, colons, and hyphens, up to 128 characters. Account IDs must be unique without regard to case. observed_at is optional but, when supplied, must be a timezone-aware ISO 8601 timestamp. entities is optional and supports up to 50 entries per account. Each entity requires an opaque entity_ref and entity_type; label is optional and is not used for matching. Duplicate entity references of the same type within an account are rejected.
 
@@ -132,31 +132,31 @@ No environment variables, external service credentials, database, or network con
 
 Install development lint tooling and run static checks:
 
-\`\`\`bash
+```bash
 python -m pip install --editable ".[dev]"
 ruff check .
-\`\`\`
+```
 
 Run the Python suite:
 
-\`\`\`bash
+```bash
 python -m unittest discover -v
-\`\`\`
+```
 
 Check the sample and report:
 
-\`\`\`bash
+```bash
 python main.py validate examples/witness_accounts.json
 python main.py correlate examples/witness_accounts.json --output -
-\`\`\`
+```
 
 Build and test the C++ companion target:
 
-\`\`\`bash
+```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release
 ctest --test-dir build --output-on-failure
-\`\`\`
+```
 
 GitHub Actions runs linting, the Python suite on Python 3.10, 3.11, 3.12, and 3.13 on Ubuntu and Windows, and builds/tests the C++17 smoke target on Ubuntu.
 
