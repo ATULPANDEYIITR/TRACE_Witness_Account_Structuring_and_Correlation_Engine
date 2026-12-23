@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "accounts": [
+    {
+      "account_id": "ACC-001",
+      "witness_ref": "WIT-001",
+      "event_ref": "EVENT-DEMO-01",
+      "statement": "I saw a blue delivery van near the east gate.",
+      "observed_at": "2026-12-01T18:10:00+05:30",
+      "entities": [
+        {"entity_ref": "VEH-001", "entity_type": "vehicle", "label": "Blue delivery van"},
+        {"entity_ref": "LOC-001", "entity_type": "location", "label": "East gate"}
+      ]
+    },
+    {
+      "account_id": "ACC-002",
+      "witness_ref": "WIT-002",
+      "event_ref": "EVENT-DEMO-01",
+      "statement": "A blue delivery van passed the east gate.",
+      "observed_at": "2026-12-01T18:12:00+05:30",
+      "entities": [
+        {"entity_ref": "VEH-001", "entity_type": "vehicle", "label": "Blue delivery van"},
+        {"entity_ref": "LOC-001", "entity_type": "location", "label": "East gate"}
+      ]
+    },
+    {
+      "account_id": "ACC-003",
+      "witness_ref": "WIT-003",
+      "event_ref": "EVENT-DEMO-02",
+      "statement": "I saw a blue delivery van on another date.",
+      "observed_at": "2026-12-02T18:10:00+05:30",
+      "entities": [
+        {"entity_ref": "VEH-001", "entity_type": "vehicle", "label": "Blue delivery van"}
+      ]
+    }
+  ]
+}
