@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(TRACE_Witness_Account_Structuring_and_Correlation_Engine VERSION 1.0.0 LANGUAGES CXX)
+project(TRACE_Witness_Account_Structuring_and_Correlation_Engine VERSION 1.1.0 LANGUAGES CXX)
 
 add_executable(trace_cpp main.cpp)
 target_compile_features(trace_cpp PRIVATE cxx_std_17)

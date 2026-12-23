@@ -1,6 +1,6 @@
 # TRACE: Witness Account Structuring and Correlation Engine
 
-TRACE is a local-first command-line tool for structuring witness accounts and identifying transparent links between records. It reports a correlation only when two accounts share the same operator-supplied entity reference, entity type, and event reference.
+TRACE 1.1.0 is a local-first command-line tool for structuring witness accounts and identifying transparent links between records. It reports a correlation only when two accounts share the same operator-supplied entity reference, entity type, and event reference.
 
 TRACE does not extract entities from free text, decide whether statements are true, assess witness credibility, resolve real-world identities, rank people, or produce guilt, risk, or suspicion scores. A link is a review lead, not a finding. An authorized human reviewer must check results against source material.
 
@@ -12,8 +12,9 @@ TRACE does not extract entities from free text, decide whether statements are tr
 - Reject duplicate JSON keys, unsupported fields, invalid UTF-8, malformed records, and oversized input.
 - Correlate exact entity references only within the same event and entity type.
 - Produce deterministic JSON reports with the exact matching basis and explicit limitations.
+- Protect existing output files by default; require the --force option for deliberate replacement.
+- Bound both the number of account pairs and the total number of shared-reference entries.
 - Run locally with no third-party runtime dependencies or network access.
-- Write report files atomically and cap each report at 100,000 account pairs.
 
 ## Requirements
 
@@ -24,64 +25,70 @@ TRACE does not extract entities from free text, decide whether statements are tr
 
 From the repository root:
 
-```bash
+\`\`\`bash
 python -m venv .venv
-```
+\`\`\`
 
 Activate it on Linux/macOS:
 
-```bash
+\`\`\`bash
 source .venv/bin/activate
-```
+\`\`\`
 
 Activate it in Windows PowerShell:
 
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
+\`\`\`powershell
+.\\.venv\\Scripts\\Activate.ps1
+\`\`\`
 
 Install the command:
 
-```bash
+\`\`\`bash
 python -m pip install --editable .
-```
+\`\`\`
 
-No install is needed to run from the repository root with `python main.py` or `python -m main`.
+No install is needed to run from the repository root with python main.py or python -m main.
 
 ## Quick start
 
 Validate the included fictional example:
 
-```bash
+\`\`\`bash
 trace validate examples/witness_accounts.json
-```
+\`\`\`
 
 Write normalized accounts:
 
-```bash
+\`\`\`bash
 trace structure examples/witness_accounts.json --output output/structured-accounts.json
-```
+\`\`\`
 
 Write a correlation report:
 
-```bash
+\`\`\`bash
 trace correlate examples/witness_accounts.json --output output/correlations.json
-```
+\`\`\`
 
-Use `--output -` or omit `--output` to print JSON to standard output. The destination directory must already exist.
+Use --output - or omit --output to print JSON to standard output. The destination directory must already exist. Existing output files are never replaced unless --force is supplied. TRACE also refuses to use the input path as the output path, even with --force.
+
+To intentionally replace an existing report, add --force:
+
+\`\`\`bash
+trace correlate examples/witness_accounts.json --output output/correlations.json --force
+\`\`\`
 
 Show commands and version:
 
-```bash
+\`\`\`bash
 trace --help
 trace --version
-```
+\`\`\`
 
 ## Input schema (version 1.0)
 
-The input can be an array of accounts or an object containing `schema_version` and `accounts`:
+The input can be an array of accounts or an object containing schema_version and accounts:
 
-```json
+\`\`\`json
 {
   "schema_version": "1.0",
   "accounts": [
@@ -97,52 +104,61 @@ The input can be an array of accounts or an object containing `schema_version` a
     }
   ]
 }
-```
+\`\`\`
 
-`account_id`, `witness_ref`, `event_ref`, and `statement` are required. References must begin with a letter or digit and may contain letters, digits, periods, underscores, colons, and hyphens, up to 128 characters. Account IDs must be unique without regard to case. `observed_at` is optional but, when supplied, must be a timezone-aware ISO 8601 timestamp. `entities` is optional and supports up to 50 entries per account. Each entity requires an opaque `entity_ref` and `entity_type`; `label` is optional and is not used for matching. Duplicate entity references of the same type within an account are rejected.
+account_id, witness_ref, event_ref, and statement are required. References must begin with a letter or digit and may contain letters, digits, periods, underscores, colons, and hyphens, up to 128 characters. Account IDs must be unique without regard to case. observed_at is optional but, when supplied, must be a timezone-aware ISO 8601 timestamp. entities is optional and supports up to 50 entries per account. Each entity requires an opaque entity_ref and entity_type; label is optional and is not used for matching. Duplicate entity references of the same type within an account are rejected.
 
-Input is limited to 5 MiB, 2,000 accounts, and 20,000 characters per statement. Unknown fields are rejected. A run that would generate more than 100,000 account pairs is stopped with an actionable validation error.
+Input is limited to 5 MiB, 2,000 accounts, and 20,000 characters per statement. Unknown fields are rejected. A run that would generate more than 100,000 account pairs or 250,000 pair-to-reference entries is stopped with an actionable validation error. The JSON Schema is published at schema/trace.schema.json. The CLI adds cross-record checks such as case-insensitive account-ID uniqueness that JSON Schema alone cannot express.
 
 ## Correlation rules
 
-Two accounts are linked only when they have the same `event_ref`, the same `entity_ref` (case-insensitive), and the same `entity_type` (case-insensitive). Labels, statement wording, observation times, and approximate text similarity are not matching keys. Each output record gives the account IDs, event reference, shared references, and exact basis. Reports include limitations so that matching is not confused with proof.
+Two accounts are linked only when they have the same event_ref, the same entity_ref (case-insensitive), and the same entity_type (case-insensitive). Labels, statement wording, observation times, and approximate text similarity are not matching keys. Display casing for case-insensitive event and entity references is selected deterministically, independent of record order. Each output record gives the account IDs, event reference, shared references, and exact basis. Reports include limitations so that matching is not confused with proof.
 
 ## Configuration
 
-No environment variables, external service credentials, database, or network connection are required. `.env.example` is informational. Input and output locations are command-line arguments. `.gitignore` excludes common private-data and output folders, environment files, and build artifacts.
+No environment variables, external service credentials, database, or network connection are required. .env.example is informational. Input and output locations are command-line arguments. .gitignore excludes common private-data and output folders, environment files, caches, and build artifacts.
 
 ## Architecture
 
-- `main.py`: input validation, JSON I/O, CLI commands, and deterministic correlation logic.
-- `tests/`: standard-library unit and CLI tests.
-- `examples/`: synthetic demonstration data only.
-- `main.cpp` and `CMakeLists.txt`: optional C++17 companion smoke target; the supported data-processing CLI is Python.
-- `.github/workflows/ci.yml`: Python 3.10–3.13 tests, sample validation, and C++ build/test.
+- main.py: input validation, JSON I/O, CLI commands, and deterministic correlation logic.
+- tests/: 30 standard-library unit and CLI tests.
+- schema/trace.schema.json: machine-readable JSON Schema for input validation.
+- examples/: synthetic demonstration data only.
+- main.cpp and CMakeLists.txt: optional C++17 companion smoke target; the supported data-processing CLI is Python.
+- .github/workflows/ci.yml: Python tests, lint checks, sample validation, and C++ build/test.
+- .github/dependabot.yml: weekly dependency and GitHub Actions update checks.
 
 ## Tests
 
+Install development lint tooling and run static checks:
+
+\`\`\`bash
+python -m pip install --editable ".[dev]"
+ruff check .
+\`\`\`
+
 Run the Python suite:
 
-```bash
+\`\`\`bash
 python -m unittest discover -v
-```
+\`\`\`
 
 Check the sample and report:
 
-```bash
+\`\`\`bash
 python main.py validate examples/witness_accounts.json
 python main.py correlate examples/witness_accounts.json --output -
-```
+\`\`\`
 
 Build and test the C++ companion target:
 
-```bash
+\`\`\`bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release
 ctest --test-dir build --output-on-failure
-```
+\`\`\`
 
-GitHub Actions runs the Python suite on Python 3.10, 3.11, 3.12, and 3.13 and builds/tests the C++17 smoke target.
+GitHub Actions runs linting, the Python suite on Python 3.10, 3.11, 3.12, and 3.13 on Ubuntu and Windows, and builds/tests the C++17 smoke target on Ubuntu.
 
 ## Deployment and operations
 
@@ -150,18 +166,19 @@ TRACE has no server, web endpoint, hosted database, or deployment target. Run it
 
 ## Security and privacy
 
-Use pseudonymous `witness_ref` values and opaque entity references wherever possible. Avoid unnecessary personal data in `label` and `statement`. Preserve original source accounts separately. Review access controls, retention, lawful purpose, and provenance before processing real records. TRACE does not authenticate authorship, encrypt files, preserve chain of custody, or replace an approved case-management system.
+Use pseudonymous witness_ref values and opaque entity references wherever possible. Avoid unnecessary personal data in label and statement. Preserve original source accounts separately. Review access controls, retention, lawful purpose, and provenance before processing real records. TRACE does not authenticate authorship, encrypt files, preserve chain of custody, or replace an approved case-management system. See SECURITY.md for reporting and handling guidance.
 
 ## Troubleshooting
 
-- **`No module named main`:** run from the repository root or install with `python -m pip install --editable .`.
+- **No module named main:** run from the repository root or install with python -m pip install --editable .
 - **Input file not found:** check the path relative to the current working directory.
-- **Timestamp rejected:** include a timezone such as `2026-12-01T12:00:00Z` or `2026-12-01T17:30:00+05:30`.
+- **Timestamp rejected:** include a timezone such as 2026-12-01T12:00:00Z or 2026-12-01T17:30:00+05:30.
 - **Unsupported fields:** correct the field name or update the documented schema before supplying new fields.
-- **Output directory missing:** create it before running `structure` or `correlate`.
+- **Output directory missing:** create it before running structure or correlate.
+- **Output already exists:** choose another file name or add --force to explicitly replace it. The input file itself is never a valid output destination.
 - **No correlations:** verify that event, entity type, and entity reference values match. Similar labels or statement text do not create a link.
-- **Pair safety limit reached:** process smaller input batches, preferably split by event.
+- **Pair or shared-reference safety limit reached:** process smaller input batches, preferably split by event.
 
 ## Project records
 
-See [PLAN.md](PLAN.md), [PROGRESS.md](PROGRESS.md), and [CHANGELOG.md](CHANGELOG.md) for project scope, milestones, and change history.
+See PLAN.md, PROGRESS.md, and CHANGELOG.md for project scope, milestones, and change history.

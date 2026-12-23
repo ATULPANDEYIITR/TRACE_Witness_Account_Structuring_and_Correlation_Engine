@@ -7,22 +7,22 @@
 - [x] Structure records into deterministic normalized JSON.
 - [x] Correlate accounts only through explicit shared entity references within the same event and entity type.
 - [x] Explain the exact basis and limitations of each reported correlation.
-- [x] Bound pairwise output to avoid unexpectedly large reports.
+- [x] Bound pairwise output and total shared-reference entries.
+- [x] Prevent accidental output overwrite and input/output path collisions.
 - [x] Provide a local CLI, fictional example data, and automated tests.
 - [x] Keep runtime dependencies at zero and provide Python packaging metadata.
 - [x] Keep the existing C++ build target as a documented companion smoke target.
-- [x] Add CI for supported Python versions and the C++17 build.
+- [x] Add CI for linting, Python tests on Ubuntu/Windows, and the C++17 build.
 - [x] Document setup, schema, commands, security boundaries, deployment assumptions, and troubleshooting.
 - [ ] Verify a fresh network clone/install/build/test using only the README.
-- [x] Verify hosted CI after push: run #3 passed all five jobs (Python 3.10, 3.11, 3.12, 3.13, and C++17).
 - [ ] Create the annotated backup tag and a release with a tag-capable Git operation.
 
 ## Prioritized milestones
 
-1. **Core and safety:** strict schema validation, bounded file loading, normalized JSON, and explainable reference matching.
-2. **Quality:** unit/CLI tests, C++17 smoke target, and continuous integration.
-3. **Operations and documentation:** local-first workflow, fictional data, progress tracking, and release notes.
-4. **External verification:** hosted CI, fresh-clone reproducibility, and release tagging.
+1. **Core and safety:** strict schema validation, bounded file loading, protected output, deterministic normalized JSON, and explainable reference matching.
+2. **Quality:** 30 unit/CLI tests, static linting, cross-platform Python CI, and C++17 smoke checks.
+3. **Operations and documentation:** local-first workflow, fictional data, security guidance, dependency update automation, and progress tracking.
+4. **External verification:** fresh-clone reproducibility and release tagging.
 
 ## Scope decisions
 

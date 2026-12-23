@@ -3,7 +3,7 @@
 
 namespace {
 constexpr std::string_view kName = "TRACE Witness Account Structuring and Correlation Engine";
-constexpr std::string_view kVersion = "1.0.0";
+constexpr std::string_view kVersion = "1.1.0";
 }
 
 int main(int argc, char** argv) {
