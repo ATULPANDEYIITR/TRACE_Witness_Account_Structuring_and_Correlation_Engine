@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/ATULPANDEYIITR/TRACE_Witness_Account_Structuring_and_Correlation_Engine/main/schema/trace.schema.json",
+  "title": "TRACE witness account input",
+  "description": "Version 1.0 input schema for operator-entered witness account records.",
+  "oneOf": [
+    {
+      "type": "array",
+      "maxItems": 2000,
+      "items": {
+        "$ref": "#/$defs/account"
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accounts"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "1.0"
+        },
+        "accounts": {
+          "type": "array",
+          "maxItems": 2000,
+          "items": {
+            "$ref": "#/$defs/account"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "reference": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "entity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity_ref",
+        "entity_type"
+      ],
+      "properties": {
+        "entity_ref": {
+          "$ref": "#/$defs/reference"
+        },
+        "entity_type": {
+          "$ref": "#/$defs/reference"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250,
+          "pattern": "\\S"
+        }
+      }
+    },
+    "account": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "account_id",
+        "witness_ref",
+        "event_ref",
+        "statement"
+      ],
+      "properties": {
+        "account_id": {
+          "$ref": "#/$defs/reference"
+        },
+        "witness_ref": {
+          "$ref": "#/$defs/reference"
+        },
+        "event_ref": {
+          "$ref": "#/$defs/reference"
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000,
+          "pattern": "\\S"
+        },
+        "observed_at": {
+          "type": "string",
+          "maxLength": 64,
+          "format": "date-time"
+        },
+        "entities": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "$ref": "#/$defs/entity"
+          }
+        }
+      }
+    }
+  }
+}

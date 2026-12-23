@@ -11,17 +11,19 @@ import sys
 import tempfile
 from itertools import combinations
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 MAX_INPUT_BYTES = 5 * 1024 * 1024
 MAX_ACCOUNTS = 2_000
+MAX_ENTITIES_PER_ACCOUNT = 50
 MAX_PAIRS = 100_000
+MAX_SHARED_REFERENCE_ENTRIES = 250_000
 REFERENCE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 ACCOUNT_FIELDS = {"account_id", "witness_ref", "event_ref", "statement", "observed_at", "entities"}
 ENTITY_FIELDS = {"entity_ref", "entity_type", "label"}
 
 
 class InputError(ValueError):
-    """Raised for malformed or unsafe input and output paths."""
+    """Raised when input, configuration, or output operations are unsafe."""
 
 
 def _reference(value: object, field: str) -> str:
@@ -36,7 +38,7 @@ def _text(value: object, field: str, limit: int, optional: bool = False) -> str 
     if not isinstance(value, str) or not value.strip() or len(value) > limit or "\x00" in value:
         raise InputError(f"{field} must be a non-empty string of at most {limit} characters")
     value = value.strip()
-    if any(ord(c) < 32 and c not in "\n\r\t" for c in value):
+    if any(ord(char) < 32 and char not in "\n\r\t" for char in value):
         raise InputError(f"{field} contains unsupported control characters")
     return value
 
@@ -48,6 +50,15 @@ def _no_duplicate_keys(pairs: list[tuple[str, object]]) -> dict:
             raise InputError(f"JSON object contains duplicate key: {key}")
         result[key] = value
     return result
+
+
+def _reject_non_finite(value: str) -> None:
+    raise InputError(f"JSON contains unsupported non-finite number: {value}")
+
+
+def _canonical_variant(values: set[str]) -> str:
+    """Choose a stable display spelling for a case-insensitive reference."""
+    return min(values, key=lambda value: (value.casefold(), value))
 
 
 def structure(raw: object) -> list[dict]:
@@ -62,35 +73,44 @@ def structure(raw: object) -> list[dict]:
 
     accounts = []
     seen_accounts = set()
-    for i, item in enumerate(raw):
-        where = f"accounts[{i}]"
+    for index, item in enumerate(raw):
+        where = f"accounts[{index}]"
         if not isinstance(item, dict):
             raise InputError(f"{where} must be an object")
         extra = set(item) - ACCOUNT_FIELDS
         if extra:
             raise InputError(f"{where} contains unsupported fields: {', '.join(sorted(extra))}")
+
         account_id = _reference(item.get("account_id"), f"{where}.account_id")
         if account_id.casefold() in seen_accounts:
             raise InputError("account_id values must be unique, case-insensitively")
         seen_accounts.add(account_id.casefold())
+
         statement = _text(item.get("statement"), f"{where}.statement", 20_000)
         observed_at = _text(item.get("observed_at"), f"{where}.observed_at", 64, optional=True)
         if observed_at:
             try:
-                parsed = datetime.fromisoformat(observed_at[:-1] + "+00:00" if observed_at.endswith("Z") else observed_at)
+                parsed = datetime.fromisoformat(
+                    observed_at[:-1] + "+00:00" if observed_at.endswith("Z") else observed_at
+                )
             except ValueError as exc:
                 raise InputError(f"{where}.observed_at must be an ISO 8601 timestamp") from exc
             if parsed.tzinfo is None or parsed.utcoffset() is None:
                 raise InputError(f"{where}.observed_at must include a timezone")
+
         entities = item.get("entities", [])
-        if not isinstance(entities, list) or len(entities) > 50:
-            raise InputError(f"{where}.entities must be an array of at most 50 entries")
+        if not isinstance(entities, list) or len(entities) > MAX_ENTITIES_PER_ACCOUNT:
+            raise InputError(
+                f"{where}.entities must be an array of at most {MAX_ENTITIES_PER_ACCOUNT} entries"
+            )
         clean_entities = []
         seen_entities = set()
-        for j, entity in enumerate(entities):
-            entity_where = f"{where}.entities[{j}]"
+        for entity_index, entity in enumerate(entities):
+            entity_where = f"{where}.entities[{entity_index}]"
             if not isinstance(entity, dict) or set(entity) - ENTITY_FIELDS:
-                raise InputError(f"{entity_where} must contain only entity_ref, entity_type, and optional label")
+                raise InputError(
+                    f"{entity_where} must contain only entity_ref, entity_type, and optional label"
+                )
             entity_ref = _reference(entity.get("entity_ref"), f"{entity_where}.entity_ref")
             entity_type = _reference(entity.get("entity_type"), f"{entity_where}.entity_type").casefold()
             identity = (entity_type, entity_ref.casefold())
@@ -102,6 +122,7 @@ def structure(raw: object) -> list[dict]:
             if label:
                 normalized["label"] = label
             clean_entities.append(normalized)
+
         record = {
             "account_id": account_id,
             "witness_ref": _reference(item.get("witness_ref"), f"{where}.witness_ref"),
@@ -124,11 +145,17 @@ def load(path: str) -> list[dict]:
             raw_bytes = stream.read(MAX_INPUT_BYTES + 1)
         if len(raw_bytes) > MAX_INPUT_BYTES:
             raise InputError(f"input file exceeds the {MAX_INPUT_BYTES:,}-byte limit")
-        raw = json.loads(raw_bytes.decode("utf-8"), object_pairs_hook=_no_duplicate_keys)
+        raw = json.loads(
+            raw_bytes.decode("utf-8"),
+            object_pairs_hook=_no_duplicate_keys,
+            parse_constant=_reject_non_finite,
+        )
     except UnicodeDecodeError as exc:
         raise InputError("input file must be valid UTF-8") from exc
     except json.JSONDecodeError as exc:
         raise InputError(f"invalid JSON at line {exc.lineno}, column {exc.colno}: {exc.msg}") from exc
+    except RecursionError as exc:
+        raise InputError("JSON input is nested too deeply to process safely") from exc
     except OSError as exc:
         raise InputError(f"cannot read input file: {exc}") from exc
     return structure(raw)
@@ -136,33 +163,64 @@ def load(path: str) -> list[dict]:
 
 def correlate(accounts: list[dict]) -> dict:
     by_reference: dict[tuple[str, str, str], set[str]] = {}
+    event_variants: dict[str, set[str]] = {}
+    reference_variants: dict[tuple[str, str, str], set[str]] = {}
+
     for account in accounts:
+        event_key = account["event_ref"].casefold()
+        event_variants.setdefault(event_key, set()).add(account["event_ref"])
         for entity in account["entities"]:
-            key = (account["event_ref"].casefold(), entity["entity_type"], entity["entity_ref"].casefold())
+            entity_type = entity["entity_type"]
+            entity_key = entity["entity_ref"].casefold()
+            key = (event_key, entity_type, entity_key)
             by_reference.setdefault(key, set()).add(account["account_id"])
-    pairs: dict[tuple[str, str, str], set[tuple[str, str]]] = {}
-    for (event, kind, ref), ids in by_reference.items():
-        for left, right in combinations(sorted(ids, key=str.casefold), 2):
-            key = (event, left, right)
-            if key not in pairs and len(pairs) >= MAX_PAIRS:
-                raise InputError(f"correlation report exceeds the {MAX_PAIRS:,}-pair safety limit; split by event or process smaller batches")
-            pairs.setdefault(key, set()).add((kind, ref))
+            reference_variants.setdefault(key, set()).add(entity["entity_ref"])
+
+    pairs: dict[tuple[str, str, str], set[tuple[str, str, str]]] = {}
+    shared_reference_count = 0
+    for (event_key, entity_type, entity_key), account_ids in by_reference.items():
+        ordered_ids = sorted(account_ids, key=str.casefold)
+        for left, right in combinations(ordered_ids, 2):
+            pair_key = (event_key, left, right)
+            if pair_key not in pairs:
+                if len(pairs) >= MAX_PAIRS:
+                    raise InputError(
+                        f"correlation report exceeds the {MAX_PAIRS:,}-pair safety limit; "
+                        "split by event or process smaller batches"
+                    )
+                pairs[pair_key] = set()
+            reference_key = (event_key, entity_type, entity_key)
+            pair_references = pairs[pair_key]
+            if reference_key not in pair_references:
+                if shared_reference_count >= MAX_SHARED_REFERENCE_ENTRIES:
+                    raise InputError(
+                        "correlation report exceeds the "
+                        f"{MAX_SHARED_REFERENCE_ENTRIES:,}-shared-reference safety limit; "
+                        "split the input into smaller batches"
+                    )
+                pair_references.add(reference_key)
+                shared_reference_count += 1
+
     records = []
-    event_names = {a["event_ref"].casefold(): a["event_ref"] for a in accounts}
-    for (event, left, right), refs in sorted(pairs.items()):
+    for (event_key, left, right), refs in sorted(pairs.items()):
         records.append({
             "account_ids": [left, right],
-            "event_ref": event_names[event],
+            "event_ref": _canonical_variant(event_variants[event_key]),
             "shared_references": [
-                {"entity_type": kind, "entity_ref": ref}
-                for kind, ref in sorted(refs)
+                {
+                    "entity_type": entity_type,
+                    "entity_ref": _canonical_variant(reference_variants[(event_key, entity_type, entity_key)]),
+                }
+                for _, entity_type, entity_key in sorted(refs)
             ],
             "basis": "exact explicit entity reference and entity type within the same event",
         })
+
     return {
         "schema_version": "1.0",
         "account_count": len(accounts),
         "correlation_count": len(records),
+        "shared_reference_count": shared_reference_count,
         "correlations": records,
         "limitations": [
             "A shared reference is a review lead; it does not establish truth, contact, coordination, or wrongdoing.",
@@ -172,33 +230,60 @@ def correlate(accounts: list[dict]) -> dict:
     }
 
 
-def emit(value: object, destination: str | None) -> None:
+def _ensure_distinct_paths(input_path: str, output_path: str | None) -> None:
+    if output_path in (None, "-"):
+        return
+    try:
+        if Path(input_path).resolve() == Path(output_path).resolve():
+            raise InputError("input and output paths must be different; refusing to replace the source file")
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise InputError(f"cannot resolve input or output path: {exc}") from exc
+
+
+def emit(value: object, destination: str | None, overwrite: bool = False) -> None:
     payload = json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
     if destination in (None, "-"):
         print(payload, end="")
         return
+
     target = Path(destination)
     if not target.parent.is_dir():
         raise InputError(f"output directory does not exist: {target.parent}")
+    if not overwrite and (target.exists() or target.is_symlink()):
+        raise InputError(f"output file already exists: {target}; choose another path or pass --force")
+
     temp_name = None
     try:
-        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=target.parent, delete=False, newline="\n") as stream:
+        with tempfile.NamedTemporaryFile(
+            "w", encoding="utf-8", dir=target.parent, delete=False, newline="\n"
+        ) as stream:
             temp_name = stream.name
             stream.write(payload)
             stream.flush()
             os.fsync(stream.fileno())
-        os.replace(temp_name, target)
+        if overwrite:
+            os.replace(temp_name, target)
+        else:
+            # A same-directory hard link publishes the complete file without clobbering a race-created target.
+            os.link(temp_name, target)
+            os.unlink(temp_name)
+        temp_name = None
+    except FileExistsError as exc:
+        raise InputError(f"output file already exists: {target}; choose another path or pass --force") from exc
     except OSError as exc:
+        raise InputError(f"cannot write output file: {exc}") from exc
+    finally:
         if temp_name:
             try:
                 os.unlink(temp_name)
             except OSError:
                 pass
-        raise InputError(f"cannot write output file: {exc}") from exc
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Structure witness accounts and report explicit-reference correlations.")
+    parser = argparse.ArgumentParser(
+        description="Structure witness accounts and report explicit-reference correlations."
+    )
     parser.add_argument("--version", action="version", version=f"TRACE {VERSION}")
     commands = parser.add_subparsers(dest="command", required=True)
     for command in ("validate", "structure", "correlate"):
@@ -206,15 +291,23 @@ def main(argv: list[str] | None = None) -> int:
         sub.add_argument("input", help="UTF-8 JSON input path")
         if command != "validate":
             sub.add_argument("-o", "--output", default="-", help="JSON output path (default: stdout)")
+            sub.add_argument("--force", action="store_true", help="replace an existing output file")
+
     args = parser.parse_args(argv)
     try:
+        if args.command != "validate":
+            _ensure_distinct_paths(args.input, args.output)
         accounts = load(args.input)
         if args.command == "validate":
             print(f"Valid: {len(accounts)} witness account(s).")
         elif args.command == "structure":
-            emit({"schema_version": "1.0", "account_count": len(accounts), "accounts": accounts}, args.output)
+            emit(
+                {"schema_version": "1.0", "account_count": len(accounts), "accounts": accounts},
+                args.output,
+                overwrite=args.force,
+            )
         else:
-            emit(correlate(accounts), args.output)
+            emit(correlate(accounts), args.output, overwrite=args.force)
         return 0
     except InputError as exc:
         print(f"trace: error: {exc}", file=sys.stderr)
