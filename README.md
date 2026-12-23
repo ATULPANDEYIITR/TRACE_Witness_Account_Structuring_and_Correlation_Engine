@@ -37,7 +37,7 @@ source .venv/bin/activate
 Activate it in Windows PowerShell:
 
 ```powershell
-.\\.venv\\Scripts\\Activate.ps1
+.\.venv\Scripts\Activate.ps1
 ```
 
 Install the command:
