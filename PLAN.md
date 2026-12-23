@@ -13,6 +13,7 @@
 - [x] Keep runtime dependencies at zero and provide Python packaging metadata.
 - [x] Keep the existing C++ build target as a documented companion smoke target.
 - [x] Add CI for linting, Python tests on Ubuntu/Windows, and the C++17 build.
+- [x] Verify final hosted CI run #9: all 10 lint, Python matrix, and C++ jobs passed.
 - [x] Document setup, schema, commands, security boundaries, deployment assumptions, and troubleshooting.
 - [ ] Verify a fresh network clone/install/build/test using only the README.
 - [ ] Create the annotated backup tag and a release with a tag-capable Git operation.
