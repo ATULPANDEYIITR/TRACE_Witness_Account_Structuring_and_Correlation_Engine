@@ -1,3 +1,5 @@
+import hashlib
+import io
 import json
 import tempfile
 import unittest
@@ -7,6 +9,7 @@ from unittest.mock import patch
 from main import (
     MAX_INPUT_BYTES,
     InputError,
+    audit,
     correlate,
     emit,
     load,
@@ -178,7 +181,7 @@ class TraceCorrelationTests(unittest.TestCase):
         self.assertEqual(forward["correlations"][0]["shared_references"][0]["entity_ref"], "REF-Z")
         self.assertRegex(forward["correlations"][0]["correlation_id"], r"^COR-[a-f0-9]{64}$")
         self.assertEqual(forward["matching_rule"], "explicit-reference-v1")
-        self.assertEqual(forward["engine_version"], "1.2.0")
+        self.assertEqual(forward["engine_version"], "1.3.0")
 
     def test_correlation_id_changes_when_shared_reference_changes(self):
         first = [{"entity_ref": "R1", "entity_type": "vehicle"}]
@@ -263,6 +266,66 @@ class TraceOutputTests(unittest.TestCase):
     def test_cli_invalid_path_returns_two(self):
         with patch("sys.stderr"):
             self.assertEqual(main(["validate", "/missing/trace-input.json"]), 2)
+
+
+
+
+class TraceAuditTests(unittest.TestCase):
+    def test_audit_digest_and_aggregate_summary_omit_account_content(self):
+        records = [
+            account("A1", refs=[{"entity_ref": "R-1", "entity_type": "vehicle"}]),
+            account(
+                "A2",
+                refs=[{"entity_ref": "r-1", "entity_type": "VEHICLE"}],
+                observed_at="2026-12-01T18:10:00+05:30",
+            ),
+            account("A3", event="EV-2"),
+        ]
+        raw_bytes = json.dumps(records, ensure_ascii=False).encode("utf-8")
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "accounts.json"
+            source.write_bytes(raw_bytes)
+            manifest = audit(str(source))
+
+        self.assertEqual(manifest["source"]["sha256"], hashlib.sha256(raw_bytes).hexdigest())
+        self.assertEqual(manifest["source"]["size_bytes"], len(raw_bytes))
+        self.assertEqual(
+            manifest["summary"],
+            {
+                "account_count": 3,
+                "event_count": 2,
+                "entity_reference_occurrences": 2,
+                "distinct_event_entity_references": 1,
+                "accounts_without_entities": 1,
+                "accounts_with_timestamps": 1,
+            },
+        )
+        serialized = json.dumps(manifest)
+        self.assertNotIn("A1", serialized)
+        self.assertNotIn("Fictional test statement", serialized)
+        self.assertNotIn("R-1", serialized)
+
+    def test_audit_cli_emits_valid_json(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "accounts.json"
+            source.write_text(json.dumps([account("A1")]), encoding="utf-8")
+            with patch("sys.stdout", new_callable=io.StringIO) as output:
+                result = main(["audit", str(source)])
+        self.assertEqual(result, 0)
+        self.assertEqual(json.loads(output.getvalue())["summary"]["account_count"], 1)
+
+    def test_audit_manifest_matches_published_schema(self):
+        from jsonschema import Draft202012Validator
+
+        root = Path(__file__).resolve().parents[1]
+        schema = json.loads(
+            (root / "schema" / "trace-audit-manifest.schema.json").read_text(encoding="utf-8")
+        )
+        Draft202012Validator.check_schema(schema)
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "accounts.json"
+            source.write_text(json.dumps([account("A1")]), encoding="utf-8")
+            Draft202012Validator(schema).validate(audit(str(source)))
 
 
 if __name__ == "__main__":

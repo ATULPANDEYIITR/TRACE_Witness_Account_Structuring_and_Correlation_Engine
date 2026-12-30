@@ -43,6 +43,8 @@ jobs:
         run: python -m unittest discover -v
       - name: Validate demonstration data
         run: trace validate examples/witness_accounts.json
+      - name: Verify audit manifest
+        run: trace audit examples/witness_accounts.json --output -
       - name: Verify correlation output
         run: trace correlate examples/witness_accounts.json --output -
 

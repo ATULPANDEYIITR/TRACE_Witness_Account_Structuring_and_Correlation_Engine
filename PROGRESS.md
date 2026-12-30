@@ -1,5 +1,13 @@
 # TRACE progress
 
+## 1.3.0 development (2026-12-30)
+
+- Added the `audit` command. It validates one bounded source-byte read, hashes those exact bytes, and emits aggregate counts without repeating account IDs, witness references, entity references, labels, or statement text.
+- Added a strict audit-manifest JSON Schema and tests for byte digest correctness, summary counts, privacy exclusions, CLI output, and schema conformance.
+- Aligned the Python package, CLI, C++ companion, and CMake project versions at 1.3.0.
+- Local fresh-clone verification is unavailable in this environment because `github.com` DNS resolution failed. Hosted PR CI is required before this milestone can be considered validated.
+
+
 ## Completed
 
 - Preserved the original main commit on branch `backup-before-agent`: `b51637ca8a5051d9c8a7840d5031eb6b4dd33a23`.
