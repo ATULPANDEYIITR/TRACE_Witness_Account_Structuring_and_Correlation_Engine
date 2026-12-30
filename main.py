@@ -12,7 +12,7 @@ from datetime import datetime
 from itertools import combinations
 from pathlib import Path
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 MAX_INPUT_BYTES = 5 * 1024 * 1024
 MAX_ACCOUNTS = 2_000
 MAX_ENTITIES_PER_ACCOUNT = 50
@@ -152,7 +152,7 @@ def structure(raw: object) -> list[dict]:
     return accounts
 
 
-def load(path: str) -> list[dict]:
+def _read_input_bytes(path: str) -> bytes:
     source = Path(path)
     try:
         if not source.is_file():
@@ -161,7 +161,14 @@ def load(path: str) -> list[dict]:
             raw_bytes = stream.read(MAX_INPUT_BYTES + 1)
         if len(raw_bytes) > MAX_INPUT_BYTES:
             raise InputError(f"input file exceeds the {MAX_INPUT_BYTES:,}-byte limit")
-        raw = json.loads(
+        return raw_bytes
+    except OSError as exc:
+        raise InputError(f"cannot read input file: {exc}") from exc
+
+
+def _decode_input(raw_bytes: bytes) -> object:
+    try:
+        return json.loads(
             raw_bytes.decode("utf-8"),
             object_pairs_hook=_no_duplicate_keys,
             parse_constant=_reject_non_finite,
@@ -172,9 +179,51 @@ def load(path: str) -> list[dict]:
         raise InputError(f"invalid JSON at line {exc.lineno}, column {exc.colno}: {exc.msg}") from exc
     except RecursionError as exc:
         raise InputError("JSON input is nested too deeply to process safely") from exc
-    except OSError as exc:
-        raise InputError(f"cannot read input file: {exc}") from exc
-    return structure(raw)
+
+
+def load(path: str) -> list[dict]:
+    """Load and validate one bounded UTF-8 JSON input file."""
+    return structure(_decode_input(_read_input_bytes(path)))
+
+
+def audit(path: str) -> dict:
+    """Create a privacy-minimizing manifest for the exact source bytes inspected."""
+    raw_bytes = _read_input_bytes(path)
+    accounts = structure(_decode_input(raw_bytes))
+    event_keys = {account["event_ref"].casefold() for account in accounts}
+    reference_keys = {
+        (
+            account["event_ref"].casefold(),
+            entity["entity_type"].casefold(),
+            entity["entity_ref"].casefold(),
+        )
+        for account in accounts
+        for entity in account["entities"]
+    }
+    entity_occurrences = sum(len(account["entities"]) for account in accounts)
+
+    return {
+        "schema_version": "1.0",
+        "engine_version": VERSION,
+        "matching_rule": CORRELATION_RULE_ID,
+        "source": {
+            "sha256": hashlib.sha256(raw_bytes).hexdigest(),
+            "size_bytes": len(raw_bytes),
+        },
+        "summary": {
+            "account_count": len(accounts),
+            "event_count": len(event_keys),
+            "entity_reference_occurrences": entity_occurrences,
+            "distinct_event_entity_references": len(reference_keys),
+            "accounts_without_entities": sum(not account["entities"] for account in accounts),
+            "accounts_with_timestamps": sum("observed_at" in account for account in accounts),
+        },
+        "limitations": [
+            "The SHA-256 digest identifies the source bytes read during this run; it does not prove authenticity, authorship, custody, or integrity before ingestion.",
+            "The aggregate summary contains counts only and intentionally omits witness references, entity references, labels, and statement text.",
+            "An audit manifest is a processing aid, not a certification, investigative finding, or substitute for independent human review.",
+        ],
+    }
 
 
 def correlate(accounts: list[dict]) -> dict:
@@ -318,7 +367,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--version", action="version", version=f"TRACE {VERSION}")
     commands = parser.add_subparsers(dest="command", required=True)
-    for command in ("validate", "structure", "correlate"):
+    for command in ("validate", "structure", "correlate", "audit"):
         sub = commands.add_parser(command)
         sub.add_argument("input", help="UTF-8 JSON input path")
         if command != "validate":
@@ -329,6 +378,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command != "validate":
             _ensure_distinct_paths(args.input, args.output)
+        if args.command == "audit":
+            emit(audit(args.input), args.output, overwrite=args.force)
+            return 0
         accounts = load(args.input)
         if args.command == "validate":
             print(f"Valid: {len(accounts)} witness account(s).")

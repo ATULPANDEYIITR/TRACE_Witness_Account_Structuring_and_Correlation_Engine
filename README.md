@@ -1,6 +1,6 @@
 # TRACE: Witness Account Structuring and Correlation Engine
 
-TRACE 1.2.0 is a local-first command-line tool for structuring witness accounts and identifying transparent links between records. It reports a correlation only when two accounts share the same operator-supplied entity reference, entity type, and event reference.
+TRACE 1.3.0 is a local-first command-line tool for structuring witness accounts and identifying transparent links between records. It reports a correlation only when two accounts share the same operator-supplied entity reference, entity type, and event reference.
 
 TRACE does not extract entities from free text, decide whether statements are true, assess witness credibility, resolve real-world identities, rank people, or produce guilt, risk, or suspicion scores. A link is a review lead, not a finding. An authorized human reviewer must check results against source material.
 
@@ -12,6 +12,7 @@ TRACE does not extract entities from free text, decide whether statements are tr
 - Reject duplicate JSON keys, unsupported fields, invalid UTF-8, malformed records, and oversized input.
 - Correlate exact entity references only within the same event and entity type.
 - Produce deterministic JSON reports with the exact matching basis and explicit limitations.
+- Generate privacy-minimizing audit manifests with a SHA-256 source digest and aggregate counts.
 - Protect existing output files by default; require the --force option for deliberate replacement.
 - Bound both the number of account pairs and the total number of shared-reference entries.
 - Run locally with no third-party runtime dependencies or network access.
@@ -55,6 +56,12 @@ Validate the included fictional example:
 
 ```bash
 trace validate examples/witness_accounts.json
+```
+
+Create a source audit manifest without repeating witness or entity references:
+
+```bash
+trace audit examples/witness_accounts.json --output output/audit-manifest.json
 ```
 
 Write normalized accounts:
@@ -110,6 +117,10 @@ account_id, witness_ref, event_ref, and statement are required. References must 
 
 Input is limited to 5 MiB, 2,000 accounts, and 20,000 characters per statement. Unknown fields are rejected. A run that would generate more than 100,000 account pairs or 250,000 pair-to-reference entries is stopped with an actionable validation error. The JSON Schema is published at schema/trace.schema.json. The CLI adds cross-record checks such as case-insensitive account-ID uniqueness that JSON Schema alone cannot express.
 
+## Audit manifests
+
+The `audit` command validates the input and emits a compact manifest for the exact bytes read. It records the source byte length and SHA-256 digest, plus aggregate account, event, timestamp, and entity-reference counts. The manifest intentionally excludes account IDs, witness references, entity references, labels, and statement text. Existing output files are protected unless `--force` is supplied. A digest is a content identifier for the bytes observed by this run; it does not prove who created the source, whether it was altered before ingestion, or whether custody requirements were met.
+
 ## Correlation rules
 
 Two accounts are linked only when they have the same event_ref, the same entity_ref (case-insensitive), and the same entity_type (case-insensitive). Labels, statement wording, observation times, and approximate text similarity are not matching keys. Display casing for case-insensitive event and entity references is selected deterministically, independent of record order. Every correlation receives a SHA-256-derived COR- identifier based on its matching rule, event, account pair, and shared references. Statement wording, labels, and timestamps are not part of that identifier. The identifier is a stable reference, not proof of evidence integrity or authenticity. Each output record gives the account IDs, event reference, shared references, and exact basis. Reports include limitations so that matching is not confused with proof.
@@ -121,8 +132,8 @@ No environment variables, external service credentials, database, or network con
 ## Architecture
 
 - main.py: input validation, JSON I/O, CLI commands, and deterministic correlation logic.
-- tests/: 34 unit and CLI tests, including formal input/report schema validation.
-- schema/trace.schema.json: machine-readable JSON Schema for input validation.
+- tests/: 37 unit and CLI tests, including formal input/report schema validation.
+- schema/trace.schema.json: machine-readable JSON Schema contracts for input, correlation reports, and audit manifests.
 - examples/: synthetic demonstration data only.
 - main.cpp and CMakeLists.txt: optional C++17 companion smoke target; the supported data-processing CLI is Python.
 - .github/workflows/ci.yml: Python tests, lint checks, sample validation, and C++ build/test.
@@ -147,6 +158,7 @@ Check the sample and report:
 
 ```bash
 python main.py validate examples/witness_accounts.json
+python main.py audit examples/witness_accounts.json --output -
 python main.py correlate examples/witness_accounts.json --output -
 ```
 

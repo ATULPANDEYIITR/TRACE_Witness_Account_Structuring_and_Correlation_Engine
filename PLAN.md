@@ -18,6 +18,7 @@
 - [x] Verify documentation CI run #10: all 10 lint, Python matrix, and C++ jobs passed.
 - [x] Verify 1.2.0 CI run #11: all 10 jobs passed; 34 tests passed on all eight Python/OS combinations.
 - [x] Document setup, schema, commands, security boundaries, deployment assumptions, and troubleshooting.
+- [x] Add privacy-minimizing audit manifests with source-byte SHA-256, byte length, aggregate counts, and a formal output schema.
 - [ ] Verify a fresh network clone/install/build/test using only the README.
 - [ ] Create the annotated backup tag and a release with a tag-capable Git operation.
 

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ATULPANDEYIITR/TRACE_Witness_Account_Structuring_and_Correlation_Engine/blob/main/schema/trace-audit-manifest.schema.json",
+  "title": "TRACE source audit manifest",
+  "description": "Privacy-minimizing aggregate metadata for one validated source document. A digest is not proof of authenticity or chain of custody.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "engine_version", "matching_rule", "source", "summary", "limitations"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "engine_version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "matching_rule": {"const": "explicit-reference-v1"},
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sha256", "size_bytes"],
+      "properties": {
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "size_bytes": {"type": "integer", "minimum": 1}
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["account_count", "event_count", "entity_reference_occurrences", "distinct_event_entity_references", "accounts_without_entities", "accounts_with_timestamps"],
+      "properties": {
+        "account_count": {"type": "integer", "minimum": 0},
+        "event_count": {"type": "integer", "minimum": 0},
+        "entity_reference_occurrences": {"type": "integer", "minimum": 0},
+        "distinct_event_entity_references": {"type": "integer", "minimum": 0},
+        "accounts_without_entities": {"type": "integer", "minimum": 0},
+        "accounts_with_timestamps": {"type": "integer", "minimum": 0}
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "minItems": 3,
+      "items": {"type": "string", "minLength": 1}
+    }
+  }
+}

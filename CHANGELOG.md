@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0 - 2026-12-30
+
+- Add an `audit` CLI command that validates the source bytes once and emits their SHA-256 digest, byte length, and aggregate processing counts.
+- Keep audit manifests privacy-minimizing by excluding witness references, entity references, labels, account IDs, and statement text.
+- Publish a strict JSON Schema for the audit manifest and add digest, aggregation, privacy, CLI, and schema-validation tests.
+- Align package, Python CLI, C++ companion, and CMake project versions at 1.3.0.
+
+
 ## 1.2.0 - 2026-12-23
 
 - Add stable SHA-256-derived correlation IDs and identify the explicit-reference matching rule and engine version in reports.
