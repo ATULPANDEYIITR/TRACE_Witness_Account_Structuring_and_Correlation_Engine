@@ -133,7 +133,9 @@ No environment variables, external service credentials, database, or network con
 
 - main.py: input validation, JSON I/O, CLI commands, and deterministic correlation logic.
 - tests/: 37 unit and CLI tests, including formal input/report schema validation.
-- schema/trace.schema.json: machine-readable JSON Schema contracts for input, correlation reports, and audit manifests.
+- schema/trace.schema.json: machine-readable JSON Schema for input validation.
+- schema/trace-correlation-report.schema.json: machine-readable correlation-report contract.
+- schema/trace-audit-manifest.schema.json: machine-readable source-audit manifest contract.
 - examples/: synthetic demonstration data only.
 - main.cpp and CMakeLists.txt: optional C++17 companion smoke target; the supported data-processing CLI is Python.
 - .github/workflows/ci.yml: Python tests, lint checks, sample validation, and C++ build/test.

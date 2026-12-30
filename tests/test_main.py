@@ -268,9 +268,6 @@ class TraceOutputTests(unittest.TestCase):
             self.assertEqual(main(["validate", "/missing/trace-input.json"]), 2)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 
 class TraceAuditTests(unittest.TestCase):
@@ -329,3 +326,7 @@ class TraceAuditTests(unittest.TestCase):
             source = Path(directory) / "accounts.json"
             source.write_text(json.dumps([account("A1")]), encoding="utf-8")
             Draft202012Validator(schema).validate(audit(str(source)))
+
+
+if __name__ == "__main__":
+    unittest.main()
