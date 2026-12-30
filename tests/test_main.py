@@ -181,7 +181,7 @@ class TraceCorrelationTests(unittest.TestCase):
         self.assertEqual(forward["correlations"][0]["shared_references"][0]["entity_ref"], "REF-Z")
         self.assertRegex(forward["correlations"][0]["correlation_id"], r"^COR-[a-f0-9]{64}$")
         self.assertEqual(forward["matching_rule"], "explicit-reference-v1")
-        self.assertEqual(forward["engine_version"], "1.2.0")
+        self.assertEqual(forward["engine_version"], "1.3.0")
 
     def test_correlation_id_changes_when_shared_reference_changes(self):
         first = [{"entity_ref": "R1", "entity_type": "vehicle"}]
